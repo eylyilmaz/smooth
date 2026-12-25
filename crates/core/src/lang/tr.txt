@@ -178,6 +178,7 @@ Power settings = Güç ayarları
 Connected = Bağlı
 Connect = Bağlan
 Password = Parola
+Show password = Parolayı göster
 Paired = Eşleştirildi
 Play through = Ses çıkışı
 Apps = Uygulamalar

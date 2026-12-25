@@ -176,6 +176,7 @@ Power settings = Energiabeállítások
 Connected = Csatlakozva
 Connect = Csatlakozás
 Password = Jelszó
+Show password = Jelszó megjelenítése
 Paired = Párosítva
 Play through = Lejátszás itt:
 Apps = Alkalmazások

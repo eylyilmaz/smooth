@@ -175,6 +175,7 @@ Power settings = Ustawienia zasilania
 Connected = Połączono
 Connect = Połącz
 Password = Hasło
+Show password = Pokaż hasło
 Paired = Sparowane
 Play through = Odtwarzaj przez
 Apps = Aplikacje

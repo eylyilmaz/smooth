@@ -193,6 +193,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.net.scanning = name == "wifi-refreshing";
             What::Quick(Quick::Wifi)
         }
+        "wifi-password" => {
+            st.drafts.insert(Field::WifiPassword, TextBox::new("correct horse battery"));
+            (st.field, st.wifi_show) = (Some(Field::WifiPassword), true);
+            What::Quick(Quick::Wifi)
+        }
         "wifi-forget" => {
             st.net.networks[1].known = true;
             (st.wifi_ask, st.wifi_open, st.wifi_forget) = (None, Some("Lighthouse".into()), Some("Harbour Guest".into()));

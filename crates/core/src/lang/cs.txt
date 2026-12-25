@@ -176,6 +176,7 @@ Power settings = Nastavení napájení
 Connected = Připojeno
 Connect = Připojit
 Password = Heslo
+Show password = Zobrazit heslo
 Paired = Spárované
 Play through = Přehrávat přes
 Apps = Aplikace

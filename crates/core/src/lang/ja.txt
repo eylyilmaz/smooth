@@ -178,6 +178,7 @@ Power settings = 電源の設定
 Connected = 接続済み
 Connect = 接続
 Password = パスワード
+Show password = パスワードを表示
 Paired = ペアリング済み
 Play through = 出力先
 Apps = アプリ

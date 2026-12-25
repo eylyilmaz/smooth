@@ -178,6 +178,7 @@ Power settings = 电源设置
 Connected = 已连接
 Connect = 连接
 Password = 密码
+Show password = 显示密码
 Paired = 已配对
 Play through = 播放设备
 Apps = 应用

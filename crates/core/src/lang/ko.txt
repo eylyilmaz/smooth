@@ -177,6 +177,7 @@ Power settings = 전원 설정
 Connected = 연결됨
 Connect = 연결
 Password = 암호
+Show password = 암호 표시
 Paired = 페어링됨
 Play through = 재생 장치
 Apps = 앱

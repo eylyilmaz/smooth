@@ -175,6 +175,7 @@ Power settings = Impostazioni alimentazione
 Connected = Connesso
 Connect = Connetti
 Password = Password
+Show password = Mostra password
 Paired = Associato
 Play through = Riproduci tramite
 Apps = App

@@ -64,6 +64,11 @@ fn one_click_does_not_cut_the_connection() {
     st.net.joining = Some("other".into());
     assert!(click(&st, &other).is_none());
 
+    // A password is hidden until somebody wants to see it, and nothing else ever is.
+    assert!(st.masked(Field::WifiPassword) && !st.masked(Field::Search));
+    st.wifi_show = true;
+    assert!(!st.masked(Field::WifiPassword));
+
     // One that could not be joined can be forgotten, if there is something to forget.
     (st.net.joining, st.net.failed) = (None, Some("other".into()));
     assert!(!opened(&st, &other));
@@ -470,7 +475,10 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 if st.wifi_ask.as_deref() == Some(&w.ssid) {
                     let mut f = a.cut_top(46.0).inset(0.0, 4.0);
                     ui.button(f.cut_right(90.0), None, tr("Connect"), Kind::Primary, Act::Submit(Field::WifiPassword));
-                    f.cut_right(8.0);
+                    f.cut_right(4.0);
+                    let eye = f.cut_right(34.0);
+                    ui.icon_button(eye, if st.wifi_show { g::HIDE } else { g::SEE }, tr("Show password"), Act::ShowPassword).role = Role::Toggle(st.wifi_show);
+                    f.cut_right(4.0);
                     ui.field(f, Field::WifiPassword, tr("Password"), Some(g::KEY), 13.0);
                 }
             }

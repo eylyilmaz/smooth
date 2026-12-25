@@ -175,6 +175,7 @@ Power settings = Настройки питания
 Connected = Подключено
 Connect = Соединить
 Password = Пароль
+Show password = Показать пароль
 Paired = Сопряжено
 Play through = Вывод звука
 Apps = Приложения

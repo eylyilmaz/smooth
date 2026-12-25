@@ -178,6 +178,7 @@ Power settings = Configuración de energía
 Connected = Conectado
 Connect = Conectar
 Password = Contraseña
+Show password = Mostrar contraseña
 Paired = Emparejado
 Play through = Reproducir a través de
 Apps = Aplicaciones
