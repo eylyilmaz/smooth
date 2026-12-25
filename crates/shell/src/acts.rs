@@ -285,6 +285,7 @@ impl App {
                 self.dirty |= topic::NET;
             }
             Act::Connect(ssid, ask) => {
+                self.st.wifi_open = None;
                 if ask {
                     self.st.drafts.insert(Field::WifiPassword, TextBox::default());
                     self.st.wifi_ask = Some(ssid);
@@ -295,7 +296,16 @@ impl App {
                     let _ = self.to.net.send(net::Cmd::Connect(ssid, None));
                 }
             }
+            Act::Network(ssid) => {
+                let open = (self.st.wifi_open.as_ref() != Some(&ssid)).then_some(ssid);
+                self.set_field(None);
+                self.forget_password();
+                self.st.wifi_open = open;
+                self.dirty |= topic::VIEW;
+            }
             Act::Disconnect => {
+                self.st.wifi_open = None;
+                self.dirty |= topic::VIEW;
                 let _ = self.to.net.send(net::Cmd::Disconnect);
             }
             Act::Output(id) => {

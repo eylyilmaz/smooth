@@ -1779,7 +1779,7 @@ impl App {
         }
     }
     pub fn forget_password(&mut self) {
-        self.st.wifi_ask = None;
+        (self.st.wifi_ask, self.st.wifi_open) = (None, None);
         self.st.drafts.remove(&Field::WifiPassword);
     }
     pub fn close_menu(&mut self) {

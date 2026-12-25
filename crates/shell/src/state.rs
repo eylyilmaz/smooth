@@ -208,6 +208,8 @@ pub enum Act {
     RefreshWifi,
     Bluetooth(bool),
     Connect(String, bool),
+    /// Shows what can be done with the network in use, or hides it.
+    Network(String),
     Disconnect,
     Output(String),
     Mixer,
@@ -427,7 +429,10 @@ pub struct State {
     /// Which of them, in search, in that list and in the switcher.
     pub selected: usize,
     pub screen_day: i64,
+    /// The network whose password is asked for.
     pub wifi_ask: Option<String>,
+    /// The network in use, when it was clicked.
+    pub wifi_open: Option<String>,
     pub switch: Vec<isize>,
     pub monitor: isize,
     /// The main one of the screens with a bar.
@@ -509,6 +514,7 @@ impl State {
             selected: 0,
             screen_day: 0,
             wifi_ask: None,
+            wifi_open: None,
             switch: vec![],
             monitor: 0,
             main: 0,
