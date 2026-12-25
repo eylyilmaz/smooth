@@ -193,6 +193,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.net.scanning = name == "wifi-refreshing";
             What::Quick(Quick::Wifi)
         }
+        "wifi-forget" => {
+            st.net.networks[1].known = true;
+            (st.wifi_ask, st.wifi_open, st.wifi_forget) = (None, Some("Lighthouse".into()), Some("Harbour Guest".into()));
+            What::Quick(Quick::Wifi)
+        }
         "wifi-joining" => {
             (st.wifi_ask, st.wifi_open, st.net.joining) = (None, Some("Lighthouse".into()), Some("Library".into()));
             What::Quick(Quick::Wifi)

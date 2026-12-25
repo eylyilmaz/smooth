@@ -60,6 +60,10 @@ impl Net {
             self.failed = (!ok).then(|| ssid.into());
         }
     }
+    /// That it could not be joined was about the password that is gone now.
+    fn forgotten(&mut self, ssid: &str) {
+        self.failed.take_if(|f| f == ssid);
+    }
 }
 #[derive(Clone, Debug)]
 pub enum Cmd {
@@ -75,6 +79,8 @@ pub enum Cmd {
     /// See whether joining this network has worked; so many looks are left, and whether to forget on failure.
     Check(String, u8, bool),
     Disconnect,
+    /// Drop what Windows has saved about this network, and leave it.
+    Forget(String),
 }
 
 fn radio(kind: RadioKind) -> Option<Radio> {
@@ -222,10 +228,9 @@ impl Wlan {
         }
         Some(forget_on_fail)
     }
-    fn forget(&self, profile: &str) {
-        unsafe {
-            WlanDeleteProfile(self.handle, &self.interface, &HSTRING::from(profile), None);
-        }
+    /// `true` when it is gone.
+    fn forget(&self, profile: &str) -> bool {
+        unsafe { WlanDeleteProfile(self.handle, &self.interface, &HSTRING::from(profile), None) == 0 }
     }
 }
 impl Drop for Wlan {
@@ -411,6 +416,21 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                     }
                     later(&own, 1000, Cmd::Scan);
                 }
+                Cmd::Forget(ssid) => {
+                    if let Some(w) = Wlan::open() {
+                        let list = w.list().unwrap_or_default();
+                        if let Some(n) = list.iter().find(|n| n.ssid == ssid && n.known) {
+                            if w.forget(&n.profile) {
+                                net.forgotten(&ssid);
+                                if n.connected {
+                                    unsafe { WlanDisconnect(w.handle, &w.interface, None) };
+                                }
+                            }
+                        }
+                        w.read(&mut net);
+                    }
+                    later(&own, 1000, Cmd::Scan);
+                }
                 _ => {}
             }
             status(&mut net);
@@ -530,6 +550,12 @@ mod tests {
         assert_eq!((n.joining.as_deref(), n.failed.as_deref()), (Some("new"), None));
         n.joined("new", false);
         assert_eq!((n.joining.as_deref(), n.failed.as_deref()), (None, Some("new")));
+        n.forgotten("old");
+        assert_eq!(n.failed.as_deref(), Some("new"));
+        n.forgotten("new");
+        assert_eq!(n.failed, None);
+        n.join("new");
+        n.joined("new", false);
         n.join("new");
         assert_eq!(n.failed, None);
         n.joined("new", true);

@@ -211,6 +211,9 @@ pub enum Act {
     /// Shows what can be done with the network in use, or hides it.
     Network(String),
     Disconnect,
+    /// Asks whether to forget this network, or stops asking.
+    AskForget(Option<String>),
+    Forget(String),
     Output(String),
     Mixer,
     Mute,
@@ -433,6 +436,8 @@ pub struct State {
     pub wifi_ask: Option<String>,
     /// The network in use, when it was clicked.
     pub wifi_open: Option<String>,
+    /// The network that is forgotten if somebody says yes.
+    pub wifi_forget: Option<String>,
     pub switch: Vec<isize>,
     pub monitor: isize,
     /// The main one of the screens with a bar.
@@ -515,6 +520,7 @@ impl State {
             screen_day: 0,
             wifi_ask: None,
             wifi_open: None,
+            wifi_forget: None,
             switch: vec![],
             monitor: 0,
             main: 0,

@@ -63,6 +63,14 @@ fn one_click_does_not_cut_the_connection() {
     assert!(opened(&st, &home) && !opened(&st, &other));
     st.net.joining = Some("other".into());
     assert!(click(&st, &other).is_none());
+
+    // One that could not be joined can be forgotten, if there is something to forget.
+    (st.net.joining, st.net.failed) = (None, Some("other".into()));
+    assert!(!opened(&st, &other));
+    let saved = Wifi { known: true, ..other };
+    assert!(opened(&st, &saved));
+    st.net.joining = Some("other".into());
+    assert!(!opened(&st, &saved));
 }
 
 pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
@@ -308,13 +316,16 @@ fn wifi(ui: &mut Ui, mut a: Rect) {
     } else if st.net.networks.is_empty() {
         ui.empty(a, g::WIFI[4], tr("Looking for networks…"), "");
     } else {
-        let more = st.wifi_ask.is_some() || st.net.networks.iter().any(|w| opened(st, w));
-        ui.out.body = Some((a, st.net.networks.len() as f32 * 48.0 + if more { 46.0 } else { 0.0 }));
+        let more = st.wifi_ask.is_some() as usize + st.net.networks.iter().filter(|w| opened(st, w)).count();
+        ui.out.body = Some((a, st.net.networks.len() as f32 * 48.0 + more as f32 * 46.0));
     }
 }
 
+/// Whether there are buttons under a network: when the one in use was clicked, and when a saved one could not be joined.
+/// Its password may have changed, and Windows asks for the new one only after the old one is forgotten.
 fn opened(st: &State, w: &Wifi) -> bool {
-    w.connected && st.wifi_open.as_deref() == Some(&w.ssid)
+    let is = |n: &Option<String>| n.as_deref() == Some(&w.ssid);
+    !is(&st.net.joining) && if w.connected { is(&st.wifi_open) } else { w.known && is(&st.net.failed) }
 }
 
 /// What a click on a network does. The one in use is not given up before somebody has seen what the button says,
@@ -437,8 +448,24 @@ pub fn body(ui: &mut Ui, q: Quick) {
                     ui.text(&w.ssid, r, 13.0, 400, c.text);
                 }
                 if opened(st, w) {
-                    let f = a.cut_top(46.0).inset(0.0, 4.0);
-                    ui.button(f, None, tr("Disconnect"), Kind::Normal, Act::Disconnect);
+                    let mut f = a.cut_top(46.0).inset(0.0, 4.0);
+                    if st.wifi_forget.as_deref() == Some(&w.ssid) {
+                        ui.button(f.cut_right(84.0), None, tr("Forget"), Kind::Primary, Act::Forget(w.ssid.clone()));
+                        f.cut_right(8.0);
+                        ui.button(f.cut_right(84.0), None, tr("Cancel"), Kind::Normal, Act::AskForget(None));
+                        f.cut_right(8.0);
+                        f.cut_left(12.0);
+                        ui.text(tr("Forget this network?"), f, 13.0, 400, c.text);
+                    } else {
+                        if w.connected {
+                            let half = if w.known { (f.w - 8.0) / 2.0 } else { f.w };
+                            ui.button(f.cut_left(half), None, tr("Disconnect"), Kind::Normal, Act::Disconnect);
+                            f.cut_left(8.0);
+                        }
+                        if w.known {
+                            ui.button(f, None, tr("Forget"), Kind::Normal, Act::AskForget(Some(w.ssid.clone())));
+                        }
+                    }
                 }
                 if st.wifi_ask.as_deref() == Some(&w.ssid) {
                     let mut f = a.cut_top(46.0).inset(0.0, 4.0);
