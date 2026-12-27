@@ -486,11 +486,18 @@ mod tests {
         assert_eq!(p("Exam this Friday"), ("Exam".into(), 2, None));
         assert_eq!(p("This Friday exam"), ("exam".into(), 2, None));
         assert_eq!(p("Exam this Friday 3pm"), ("Exam".into(), 2, Some(900)));
+        // Whether "next" skips one depends on who says it, so it is the nearest one too.
+        assert_eq!(p("Exam next Friday"), ("Exam".into(), 2, None));
+        assert_eq!(p("Exam on next Friday."), ("Exam".into(), 2, None));
+        assert_eq!(p("Exam next fri 3pm"), ("Exam".into(), 2, Some(900)));
+        assert_eq!(p("Exam next Thursday"), ("Exam".into(), 1, None));
+        assert_eq!(p("Exam next Wednesday"), ("Exam".into(), 7, None));
         assert_eq!(p("Egzamin w ten piątek"), ("Egzamin".into(), 2, None));
         assert_eq!(p("Kino w tę sobotę"), ("Kino".into(), 3, None));
         assert_eq!(p("Read this tomorrow"), ("Read this".into(), 1, None));
         assert_eq!(p("Watch this sun rise"), ("Watch this sun rise".into(), 0, None));
         assert_eq!(p("Finish this report"), ("Finish this report".into(), 0, None));
+        assert_eq!(p("Read next chapter tomorrow"), ("Read next chapter".into(), 1, None));
     }
     #[test]
     fn a_page_of_another_day() {
