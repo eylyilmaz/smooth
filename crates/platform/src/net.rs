@@ -10,6 +10,7 @@ use windows::Devices::Radios::*;
 use windows::Networking::Connectivity::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::NetworkManagement::WiFi::*;
+use windows::Win32::System::Registry::{RegNotifyChangeKeyValue, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET};
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Wifi {
@@ -39,6 +40,8 @@ pub struct Net {
     /// `None`: this computer has no such radio.
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,
+    /// Airplane mode. Wi-Fi and Bluetooth can still be switched on in it.
+    pub airplane: bool,
     pub networks: Vec<Wifi>,
     pub scanning: bool,
     /// Windows wants the location permission before it lists networks.
@@ -71,6 +74,22 @@ fn power(kind: RadioKind, on: bool) {
     if let Some(r) = radio(kind) {
         let _ = r.SetStateAsync(if on { RadioState::On } else { RadioState::Off }).and_then(|a| a.join());
     }
+}
+
+/// Where Windows keeps the airplane mode; there is no documented way to ask for it.
+const AIRPLANE: &str = "SYSTEM\\CurrentControlSet\\Control\\RadioManagement\\SystemRadioState";
+fn airplane() -> bool {
+    crate::util::reg_u32(HKEY_LOCAL_MACHINE, AIRPLANE, "") == Some(1)
+}
+/// The radios tell of their own changes, but this one is written later, or alone when they were off already.
+fn watch_airplane(tx: Sender<Cmd>) {
+    crate::util::thread("airplane", move || unsafe {
+        let mut k = HKEY::default();
+        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(AIRPLANE), None, KEY_NOTIFY, &mut k).is_err() {
+            return;
+        }
+        while RegNotifyChangeKeyValue(k, false, REG_NOTIFY_CHANGE_LAST_SET, None, false).is_ok() && tx.send(Cmd::Refresh).is_ok() {}
+    });
 }
 
 fn status(n: &mut Net) {
@@ -349,6 +368,7 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                 std::mem::forget(r);
             }
         }
+        watch_airplane(own.clone());
         let mut net = Net::default();
         let mut pending: Option<Scan> = None;
         let mut last = None;
@@ -400,6 +420,7 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
             status(&mut net);
             let on = |k| radio(k).map(|r| r.State().is_ok_and(|s| s == RadioState::On));
             (net.wifi, net.bluetooth) = (on(RadioKind::WiFi), on(RadioKind::Bluetooth));
+            net.airplane = airplane();
             if net.wifi != Some(true) {
                 pending = None;
             } else if scan && pending.is_none() {

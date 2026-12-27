@@ -216,6 +216,14 @@ pub fn net_glyph(st: &State) -> char {
         g::ETHERNET
     }
 }
+/// In the bar the airplane goes first, as in Windows: Wi-Fi can stay on in airplane mode, and then nothing else would tell.
+fn bar_net_glyph(st: &State) -> char {
+    if st.net.airplane {
+        g::AIRPLANE
+    } else {
+        net_glyph(st)
+    }
+}
 pub fn volume_glyph(st: &State) -> char {
     let s = &st.sound;
     match (s.volume * 100.0) as u32 {
@@ -300,7 +308,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.icon(g::CAMERA, 13.0, c.good);
                     f.gap(7.0);
                 }
-                f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim });
+                f.icon(bar_net_glyph(st), 15.0, if st.net.online || st.net.airplane { c.text } else { c.dim });
                 f.gap(8.0);
                 f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
                 if let Some(b) = &st.battery {
@@ -777,6 +785,21 @@ mod tests {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let st = State::new(Default::default(), look);
         assert!(matches!(whole(&st, Island::ShowDesktop), Some((_, Act::ShowDesktop))));
+    }
+
+    #[test]
+    fn airplane_mode_shows_even_with_wifi() {
+        use super::*;
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        assert_eq!(bar_net_glyph(&st), g::OFFLINE);
+        st.net.airplane = true;
+        assert_eq!(bar_net_glyph(&st), g::AIRPLANE);
+        (st.net.name, st.net.wireless, st.net.bars) = ("Lighthouse".into(), true, 4);
+        assert_eq!(bar_net_glyph(&st), g::AIRPLANE);
+        assert_eq!(net_glyph(&st), g::WIFI[4], "the panel is about Wi-Fi itself");
+        st.net.airplane = false;
+        assert_eq!(bar_net_glyph(&st), g::WIFI[4]);
     }
 
     #[test]
