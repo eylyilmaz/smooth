@@ -158,8 +158,8 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     t.pm = t.pm.or(part.map(|p| p.is_pm(t.h)));
     t.dotted &= t.pm.is_none() && !hour;
     if hour && bare && t.pm.is_none() {
-        // Nobody means the middle of the night without saying so.
-        t.pm = ((1..=6).contains(&t.h) && !written.starts_with('0')).then_some(true);
+        // "saat 3" may be in the afternoon or at night, so it stays in the title like "at 3".
+        (!(1..=6).contains(&t.h) || written.starts_with('0')).then_some(())?;
         t.sure = true;
         t.dotted = t.m.is_none() && !written.contains(['\'', '’']) && i < low.len();
     }
@@ -482,9 +482,13 @@ mod tests {
             ("tr", "Yarın gece 12.30'da film", "film", 2, Some(30)),
             ("tr", "Gece kremi al", "Gece kremi al", 0, None),
             ("tr", "Cumartesi günü sinema", "sinema", 2, None),
-            ("tr", "Dişçi yarın saat 3'te", "Dişçi", 1, Some(900)),
-            ("tr", "Dişçi yarın saat 3", "Dişçi", 1, Some(900)),
-            ("tr", "Yarın saat 3 dişçi", "dişçi", 1, Some(900)),
+            ("tr", "Dişçi yarın saat 3'te", "Dişçi saat 3'te", 1, None),
+            ("tr", "Dişçi yarın saat 3 buçukta", "Dişçi saat 3 buçukta", 1, None),
+            ("tr", "Dişçi yarın öğleden sonra saat 3'te", "Dişçi", 1, Some(900)),
+            ("tr", "Yarın gece saat 3'te maç", "maç", 2, Some(180)),
+            ("tr", "Dişçi yarın saat 10'da", "Dişçi", 1, Some(600)),
+            ("tr", "Dişçi yarın saat 10", "Dişçi", 1, Some(600)),
+            ("tr", "Yarın saat 15 dişçi", "dişçi", 1, Some(900)),
             ("tr", "Dişçi saat 15'te", "Dişçi", 0, Some(900)),
             ("tr", "Dişçi saat 9 buçukta", "Dişçi", 0, Some(570)),
             ("tr", "Dişçi saat 03:30", "Dişçi", 0, Some(210)),
