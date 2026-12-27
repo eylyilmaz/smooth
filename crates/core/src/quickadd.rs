@@ -27,6 +27,8 @@ fn phrase(say: Say, of: Of, low: &[String], at: usize) -> Option<usize> {
 }
 /// The word itself, or with something short that the language puts behind it.
 fn means(say: Say, written: &str, word: &str) -> bool {
+    // A Turkish `İ` in small letters is an `i` with a second dot, which no word has.
+    let written = written.replace("i\u{307}", "i");
     written.strip_prefix(word).is_some_and(|end| end.is_empty() || has(say, |w| &w.particles, end))
 }
 /// How many of the last words are one of these phrases.
@@ -116,7 +118,7 @@ impl Part {
     }
 }
 
-/// A time that begins at this word: minutes after midnight, how many words it takes, and whether it could be a price.
+/// A time that begins at this word: minutes after midnight, how many words it takes, and whether it could be something else, such as a price.
 /// After the coming midnight there are more than a day of them.
 fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     // The part of the day and how many words it takes: "pm", "de la tarde".
@@ -127,7 +129,13 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     let mut i = at;
     let before = half(at);
     i += before.map_or(0, |h| h.1);
-    let mut t = Time::read(say, low.get(i)?)?;
+    // "saat 3'te", but "2 saat 10 dakika" is how long something takes.
+    let number = |w: &String| w.starts_with(|c: char| c.is_ascii_digit()) || has(say, |s| &s.half, w);
+    let hour = has(say, |w| &w.hour, low.get(i)?) && !(i > 0 && number(&low[i - 1]));
+    i += hour as usize;
+    let written = low.get(i)?;
+    let mut t = Time::read(say, written)?;
+    let bare = !t.sure;
     i += 1;
     if low.get(i).is_some_and(|w| say.iter().flat_map(|s| &s.clock).any(|c| means(say, w, c))) {
         // "15 Uhr", or "15.30 Uhr"
@@ -140,7 +148,7 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
             i += 1;
         }
     }
-    if t.m.is_none() && before.is_some() && low.get(i).is_some_and(|w| has(say, |s| &s.half, w)) {
+    if t.m.is_none() && (before.is_some() || hour) && low.get(i).is_some_and(|w| has(say, |s| &s.half, w)) {
         t.m = Some(30);
         i += 1;
     }
@@ -148,7 +156,13 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     i += after.map_or(0, |h| h.1);
     let part = before.or(after).map(|h| h.0);
     t.pm = t.pm.or(part.map(|p| p.is_pm(t.h)));
-    t.dotted &= t.pm.is_none();
+    t.dotted &= t.pm.is_none() && !hour;
+    if hour && bare && t.pm.is_none() {
+        // Nobody means the middle of the night without saying so.
+        t.pm = ((1..=6).contains(&t.h) && !written.starts_with('0')).then_some(true);
+        t.sure = true;
+        t.dotted = t.m.is_none() && !written.contains(['\'', '’']) && i < low.len();
+    }
     (t.sure || t.pm.is_some()).then_some(())?;
     let next_day = part == Some(Part::Night) && t.pm == Some(false);
     Some((t.minutes()? + if next_day { DAY } else { 0 }, i - at, t.dotted))
@@ -240,7 +254,7 @@ fn read(say: Say, text: &str, today: Date, page: Date) -> Option<Entry> {
         if minutes.is_none() {
             if let Some((m, n, dotted)) = time_at(say, &low, i) {
                 if dotted && !beside_day && ends_with(say, |w| &w.at, &low[..i]) == 0 {
-                    maybe = Some((words.len(), m));
+                    maybe = (n == 1).then_some((words.len(), m));
                     words.push(i);
                     i += 1;
                     continue;
@@ -468,6 +482,23 @@ mod tests {
             ("tr", "Yarın gece 12.30'da film", "film", 2, Some(30)),
             ("tr", "Gece kremi al", "Gece kremi al", 0, None),
             ("tr", "Cumartesi günü sinema", "sinema", 2, None),
+            ("tr", "Dişçi yarın saat 3'te", "Dişçi", 1, Some(900)),
+            ("tr", "Dişçi yarın saat 3", "Dişçi", 1, Some(900)),
+            ("tr", "Yarın saat 3 dişçi", "dişçi", 1, Some(900)),
+            ("tr", "Dişçi saat 15'te", "Dişçi", 0, Some(900)),
+            ("tr", "Dişçi saat 9 buçukta", "Dişçi", 0, Some(570)),
+            ("tr", "Dişçi saat 03:30", "Dişçi", 0, Some(210)),
+            ("tr", "Bu akşam saat 8'de dizi", "dizi", 0, Some(1200)),
+            ("tr", "Saat 3 tane al", "Saat 3 tane al", 0, None),
+            ("tr", "2 saat 10 dakika çalış", "2 saat 10 dakika çalış", 0, None),
+            ("tr", "Dişçi bu cuma", "Dişçi", 1, None),
+            ("tr", "Dişçi önümüzdeki salı günü", "Dişçi", 5, None),
+            ("tr", "Dişçi gelecek cumartesi", "Dişçi", 2, None),
+            ("tr", "Dişçiyi cumaya al", "Dişçiyi al", 1, None),
+            ("tr", "Ödevi yarına yap", "Ödevi yap", 1, None),
+            ("tr", "Bu kitabı oku", "Bu kitabı oku", 0, None),
+            ("tr", "Pazara git", "Pazara git", 0, None),
+            ("tr", "DİŞÇİ PAZARTESİ 15:00", "DİŞÇİ", 4, Some(900)),
             ("tr", "2 buçuk saat çalış", "2 buçuk saat çalış", 0, None),
             ("tr", "Annemi ara öbür gün", "Annemi ara", 2, None),
             ("vi", "Nha sĩ ngày mai lúc 15h30", "Nha sĩ", 1, Some(930)),

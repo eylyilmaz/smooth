@@ -79,6 +79,8 @@ pub struct Words {
     pub noon: Phrases,
     /// Both sides of midnight, so 11 is late in the evening and 1 belongs to the next day.
     pub night: Phrases,
+    /// Makes an hour of the number behind it.
+    pub hour: Phrases,
     /// Half an hour more, after the hour.
     pub half: Phrases,
     /// Between the hour and the minutes, or after the hour, such as `h` in `15h30`.
@@ -107,6 +109,7 @@ impl Words {
             "pm" => &mut self.pm,
             "noon" => &mut self.noon,
             "night" => &mut self.night,
+            "hour" => &mut self.hour,
             "half" => &mut self.half,
             "clock" => &mut self.clock,
             "particles" => &mut self.particles,
