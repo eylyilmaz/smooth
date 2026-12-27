@@ -474,6 +474,9 @@ mod tests {
         assert_eq!(p("Dentist @3pm"), ("Dentist".into(), 0, Some(900)));
         assert_eq!(p("Dentist 9 a.m. tomorrow"), ("Dentist".into(), 1, Some(540)));
         assert_eq!(p("Dentist tomorrow."), ("Dentist".into(), 1, None));
+        assert_eq!(p("Dentist day after tomorrow"), ("Dentist".into(), 2, None));
+        assert_eq!(p("Dentist the day after tomorrow at 3 p.m."), ("Dentist".into(), 2, Some(900)));
+        assert_eq!(p("The day after tomorrow exam"), ("exam".into(), 2, None));
         assert_eq!(p("Dentist tomorrow! Bring the card."), ("Dentist Bring the card.".into(), 1, None));
         assert_eq!(p("Write to sam@3pm.com"), ("Write to sam@3pm.com".into(), 0, None));
         assert_eq!(p("Pay 12.50."), ("Pay 12.50.".into(), 0, None));
