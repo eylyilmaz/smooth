@@ -83,6 +83,8 @@ pub struct Words {
     pub hour: Phrases,
     /// Put behind a time, with or without a space: `15 te`, `15te`.
     pub endings: Phrases,
+    /// The hours from one to twelve in words.
+    pub numbers: Vec<Phrases>,
     /// Half an hour more, after the hour.
     pub half: Phrases,
     /// Between the hour and the minutes, or after the hour, such as `h` in `15h30`.
@@ -113,6 +115,7 @@ impl Words {
             "night" => &mut self.night,
             "hour" => &mut self.hour,
             "endings" => &mut self.endings,
+            "numbers" => return self.numbers = value.split('|').map(list).collect(),
             "half" => &mut self.half,
             "clock" => &mut self.clock,
             "particles" => &mut self.particles,

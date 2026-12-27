@@ -19,11 +19,13 @@ fn has(say: Say, of: Of, word: &str) -> bool {
 }
 /// How many of the words from `at` on are one of these phrases, the longest one counts.
 fn phrase(say: Say, of: Of, low: &[String], at: usize) -> Option<usize> {
-    let fits = |p: &str| {
+    let fits = |w: &Words, p: &str| {
         let n = p.split(' ').count();
-        (at + n <= low.len() && p.split(' ').zip(&low[at..]).all(|(p, l)| means(say, l, p))).then_some(n)
+        // "Cuma'ya" is the same as "cumaya".
+        let same = |l: &str, p: &str| means(say, l, p) || !w.endings.is_empty() && l.contains(['\'', '’']) && means(say, &l.replace(['\'', '’'], ""), p);
+        (at + n <= low.len() && p.split(' ').zip(&low[at..]).all(|(p, l)| same(l, p))).then_some(n)
     };
-    say.iter().flat_map(|w| of(w)).filter_map(|p| fits(p)).max()
+    say.iter().flat_map(|w| of(w).iter().filter_map(|p| fits(w, p))).max()
 }
 /// The word itself, or with something short that the language puts behind it.
 fn means(say: Say, written: &str, word: &str) -> bool {
@@ -120,9 +122,31 @@ impl Part {
     }
 }
 
-/// A time that begins at this word: minutes after midnight, how many words it takes, and whether it could be something else, such as a price.
-/// After the coming midnight there are more than a day of them.
-fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
+/// An hour in words that begins at this word, how many words it takes, and whether it has an ending: "üçte", "on bir".
+fn hour_in_words(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
+    let fits = |w: &Words, p: &str| {
+        let n = p.split(' ').count();
+        let said = low.get(at..at + n)?.join(" ");
+        let end = said.strip_prefix(p)?.trim_start_matches(['\'', '’']);
+        (end.is_empty() || w.endings.contains(&end)).then_some((n, !end.is_empty()))
+    };
+    let all = say.iter().flat_map(|w| w.numbers.iter().zip(1..).flat_map(move |(names, h)| names.iter().map(move |p| (*w, *p, h))));
+    all.filter_map(|(w, p, h)| fits(w, p).map(|(n, end)| (h, n, end))).max_by_key(|f| f.1)
+}
+
+/// A time that begins at a word.
+struct Found {
+    /// Minutes after midnight. After the coming midnight there are more than a day of them.
+    minutes: i64,
+    /// How many words it takes.
+    words: usize,
+    /// It could be something else, such as a price.
+    dotted: bool,
+    /// Only its ending makes it a time: "5'te", but also "Kanal 7'de".
+    weak: bool,
+}
+/// `beside_day` is whether a day stands right in front of it.
+fn time_at(say: Say, low: &[String], at: usize, beside_day: bool) -> Option<Found> {
     // The part of the day and how many words it takes: "pm", "de la tarde".
     let half = |i: usize| {
         let parts: [(Part, Of); 4] = [(Part::Am, |w| &w.am), (Part::Pm, |w| &w.pm), (Part::Noon, |w| &w.noon), (Part::Night, |w| &w.night)];
@@ -133,14 +157,34 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     i += before.map_or(0, |h| h.1);
     // "saat 3'te", but "2 saat 10 dakika" is how long something takes.
     let number = |w: &String| w.starts_with(|c: char| c.is_ascii_digit()) || has(say, |s| &s.half, w);
-    let hour = has(say, |w| &w.hour, low.get(i)?) && !(i > 0 && number(&low[i - 1]));
+    let mut hour = has(say, |w| &w.hour, low.get(i)?) && !(i > 0 && number(&low[i - 1]));
     i += hour as usize;
     let written = low.get(i)?;
-    let mut t = Time::read(say, written)?;
+    let ending = |i: usize| low.get(i).is_some_and(|w| has(say, |s| &s.endings, w));
+    let half_past = |i: usize| low.get(i).is_some_and(|w| has(say, |s| &s.half, w));
+    let mut t = match hour_in_words(say, low, i).filter(|_| before.is_some() || hour) {
+        // "akşam sekizde", but "akşam bir film izle" is no time.
+        Some((h, n, end)) if end || ending(i + n) || half_past(i + n) || hour && i + n == low.len() => {
+            i += n;
+            Time { h, m: None, pm: None, sure: false, dotted: false, open: false }
+        }
+        _ => {
+            i += 1;
+            Time::read(say, written)?
+        }
+    };
     let bare = !t.sure;
-    i += 1;
+    let mut weak = false;
+    if bare && !hour && before.is_none() {
+        // "5'te", "3 buçukta" and "yarın 5 te" are times, "5 de elma al" and "3'te 1" are not.
+        let end = written.trim_start_matches(|c: char| c.is_ascii_digit()).trim_start_matches(['\'', '’']);
+        let ended = has(say, |s| &s.endings, end) && (beside_day || !low.get(i).is_some_and(number));
+        let half = half_past(i) && say.iter().flat_map(|s| &s.endings).any(|e| low[i].ends_with(e));
+        hour = ended || half || beside_day && ending(i);
+        weak = hour && !beside_day;
+    }
     // Many write "15 te" for "15'te".
-    let apart = (t.sure || before.is_some() || hour) && low.get(i).is_some_and(|w| has(say, |s| &s.endings, w));
+    let apart = (t.sure || before.is_some() || hour) && ending(i);
     i += apart as usize;
     if low.get(i).is_some_and(|w| say.iter().flat_map(|s| &s.clock).any(|c| means(say, w, c))) {
         // "15 Uhr", or "15.30 Uhr"
@@ -153,7 +197,7 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
             i += 1;
         }
     }
-    if t.m.is_none() && (before.is_some() || hour) && low.get(i).is_some_and(|w| has(say, |s| &s.half, w)) {
+    if t.m.is_none() && (before.is_some() || hour) && half_past(i) {
         t.m = Some(30);
         i += 1;
     }
@@ -170,7 +214,7 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     }
     (t.sure || t.pm.is_some()).then_some(())?;
     let next_day = part == Some(Part::Night) && t.pm == Some(false);
-    Some((t.minutes()? + if next_day { DAY } else { 0 }, i - at, t.dotted))
+    Some(Found { minutes: t.minutes()? + if next_day { DAY } else { 0 }, words: i - at, dotted: t.dotted, weak })
 }
 
 /// A short form is a day after a joiner ("on sat", "w pt"), or when it is not the first word and nothing but a time follows
@@ -180,7 +224,7 @@ fn means_day(say: Say, low: &[String], at: usize, n: usize) -> bool {
         return true;
     }
     let rest = at + n;
-    at > 0 && low[at - 1] != "the" && (rest == low.len() || time_at(say, low, rest).is_some_and(|t| rest + t.1 == low.len()))
+    at > 0 && low[at - 1] != "the" && (rest == low.len() || time_at(say, low, rest, true).is_some_and(|t| rest + t.words == low.len()))
 }
 /// A day that begins at this word, and how many words it takes.
 fn day_at(say: Say, low: &[String], at: usize, today: Date) -> Option<(Date, usize)> {
@@ -257,7 +301,9 @@ fn read(say: Say, text: &str, today: Date, page: Date) -> Option<Entry> {
     while i < toks.len() {
         let beside_day = std::mem::take(&mut after_day);
         if minutes.is_none() {
-            if let Some((m, n, dotted)) = time_at(say, &low, i) {
+            // "Kanal 7'de film 20:00" has a better one further on.
+            let better = |from: usize| (from..low.len()).any(|j| time_at(say, &low, j, false).is_some_and(|t| !t.weak));
+            if let Some(Found { minutes: m, words: n, dotted, .. }) = time_at(say, &low, i, beside_day).filter(|t| !t.weak || !better(i + t.words)) {
                 if dotted && !beside_day && ends_with(say, |w| &w.at, &low[..i]) == 0 {
                     maybe = (n == 1).then_some((words.len(), m));
                     words.push(i);
@@ -504,6 +550,27 @@ mod tests {
             ("tr", "Saat 3 te yemek", "yemek", 0, Some(900)),
             ("tr", "Evde 3 de elma var", "Evde 3 de elma var", 0, None),
             ("tr", "Dişçi saat 9 buçukta", "Dişçi", 0, Some(570)),
+            ("tr", "Yarın 5'te kahve", "kahve", 1, Some(1020)),
+            ("tr", "Yarın 5’te kahve", "kahve", 1, Some(1020)),
+            ("tr", "Yarın 5 te kahve", "kahve", 1, Some(1020)),
+            ("tr", "Kahve 5te", "Kahve", 0, Some(1020)),
+            ("tr", "Yarın 9'da ders", "ders", 1, Some(540)),
+            ("tr", "Yarın 3 buçukta ders", "ders", 1, Some(930)),
+            ("tr", "5 de elma al", "5 de elma al", 0, None),
+            ("tr", "3 buçuk kilo elma al", "3 buçuk kilo elma al", 0, None),
+            ("tr", "Paranın 3'te 1'i", "Paranın 3'te 1'i", 0, None),
+            ("tr", "Kanal 7'de film 20:00", "Kanal 7'de film", 0, Some(1200)),
+            ("tr", "Kanal 7'de film akşam 8'de", "Kanal 7'de film", 0, Some(1200)),
+            ("tr", "Cumartesi akşamı 8'de sinema", "sinema", 2, Some(1200)),
+            ("tr", "Cumartesi gecesi 1'de maç", "maç", 3, Some(60)),
+            ("tr", "Yarın akşamüstü 6'da spor", "spor", 1, Some(1080)),
+            ("tr", "İkindi 4'te çay", "çay", 0, Some(960)),
+            ("tr", "Saat üçte ders", "ders", 0, Some(900)),
+            ("tr", "Yarın akşam sekiz buçukta dizi", "dizi", 1, Some(1230)),
+            ("tr", "Saat on birde ders", "ders", 0, Some(660)),
+            ("tr", "Akşam bir film izle", "Akşam bir film izle", 0, None),
+            ("tr", "Cumartesi'ye ödev", "ödev", 2, None),
+            ("tr", "Cumartesi'ye kadar ödev", "ödev", 2, None),
             ("tr", "Dişçi saat 03:30", "Dişçi", 0, Some(210)),
             ("tr", "Bu akşam saat 8'de dizi", "dizi", 0, Some(1200)),
             ("tr", "Saat 3 tane al", "Saat 3 tane al", 0, None),
