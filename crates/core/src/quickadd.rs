@@ -56,6 +56,8 @@ impl Time {
     fn read(say: Say, tok: &str) -> Option<Time> {
         // Some languages put an ending behind it: 15:30'da.
         let tok = tok.split_once(['\'', '’']).filter(|t| !t.1.is_empty() && t.1.chars().all(char::is_alphabetic)).map_or(tok, |t| t.0);
+        let ending = say.iter().flat_map(|w| &w.endings).find_map(|e| tok.strip_suffix(e));
+        let tok = ending.filter(|t| t.ends_with(|c: char| c.is_ascii_digit())).unwrap_or(tok);
         let tok = say.iter().flat_map(|w| &w.particles).filter_map(|p| tok.strip_suffix(p)).min_by_key(|t| t.len()).unwrap_or(tok);
         let cut = |of: Of| say.iter().flat_map(|w| of(w)).find_map(|p| tok.strip_suffix(p).or_else(|| tok.strip_prefix(p)));
         let (body, pm) = match (cut(|w| &w.pm), cut(|w| &w.am)) {
@@ -137,6 +139,9 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
     let mut t = Time::read(say, written)?;
     let bare = !t.sure;
     i += 1;
+    // Many write "15 te" for "15'te".
+    let apart = (t.sure || before.is_some() || hour) && low.get(i).is_some_and(|w| has(say, |s| &s.endings, w));
+    i += apart as usize;
     if low.get(i).is_some_and(|w| say.iter().flat_map(|s| &s.clock).any(|c| means(say, w, c))) {
         // "15 Uhr", or "15.30 Uhr"
         (t.sure, t.open, t.dotted) = (true, t.m.is_none(), false);
@@ -161,7 +166,7 @@ fn time_at(say: Say, low: &[String], at: usize) -> Option<(i64, usize, bool)> {
         // "saat 3" may be in the afternoon or at night, so it stays in the title like "at 3".
         (!(1..=6).contains(&t.h) || written.starts_with('0')).then_some(())?;
         t.sure = true;
-        t.dotted = t.m.is_none() && !written.contains(['\'', '’']) && i < low.len();
+        t.dotted = t.m.is_none() && !apart && written.ends_with(|c: char| c.is_ascii_digit()) && i < low.len();
     }
     (t.sure || t.pm.is_some()).then_some(())?;
     let next_day = part == Some(Part::Night) && t.pm == Some(false);
@@ -490,6 +495,14 @@ mod tests {
             ("tr", "Dişçi yarın saat 10", "Dişçi", 1, Some(600)),
             ("tr", "Yarın saat 15 dişçi", "dişçi", 1, Some(900)),
             ("tr", "Dişçi saat 15'te", "Dişçi", 0, Some(900)),
+            ("tr", "Saat 15 te dişçi", "dişçi", 0, Some(900)),
+            ("tr", "saat 15te yemek", "yemek", 0, Some(900)),
+            ("tr", "Akşam 8 de dizi", "dizi", 0, Some(1200)),
+            ("tr", "Akşam 8de dizi", "dizi", 0, Some(1200)),
+            ("tr", "Öğleden sonra 3 te yemek", "yemek", 0, Some(900)),
+            ("tr", "Yarın 15:30 da dişçi", "dişçi", 1, Some(930)),
+            ("tr", "Saat 3 te yemek", "Saat 3 te yemek", 0, None),
+            ("tr", "Evde 3 de elma var", "Evde 3 de elma var", 0, None),
             ("tr", "Dişçi saat 9 buçukta", "Dişçi", 0, Some(570)),
             ("tr", "Dişçi saat 03:30", "Dişçi", 0, Some(210)),
             ("tr", "Bu akşam saat 8'de dizi", "dizi", 0, Some(1200)),

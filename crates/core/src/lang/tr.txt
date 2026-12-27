@@ -16,6 +16,7 @@
 @add_joiners = saat, bu, önümüzdeki, onumuzdeki
 @add_at = saat
 @add_hour = saat
+@add_endings = de, da, te, ta
 @add_am = sabah, bu sabah
 @add_pm = akşam, aksam, bu akşam, bu aksam, öğleden sonra, ogleden sonra
 @add_noon = öğlen, oglen, öğle, ogle, öğleyin, ogleyin, bu öğlen, bu oglen
