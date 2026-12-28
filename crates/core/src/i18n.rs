@@ -85,6 +85,11 @@ pub struct Words {
     pub minutes: Phrases,
     pub seconds: Phrases,
     pub timer: Phrases,
+    /// Make an hour of a number beside a day or at the end: "tomorrow at 5".
+    pub plain: Phrases,
+    pub midday: Phrases,
+    /// Those of the words for today that mean its evening.
+    pub tonight: Phrases,
 }
 impl Words {
     fn set(&mut self, name: &str, value: &'static str) {
@@ -106,6 +111,9 @@ impl Words {
             "minutes" => &mut self.minutes,
             "seconds" => &mut self.seconds,
             "timer" => &mut self.timer,
+            "plain" => &mut self.plain,
+            "midday" => &mut self.midday,
+            "tonight" => &mut self.tonight,
             _ => return,
         };
         *to = list(value);
