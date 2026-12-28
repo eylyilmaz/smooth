@@ -87,6 +87,15 @@ pub struct Words {
     pub numbers: Vec<Phrases>,
     /// Half an hour more, after the hour.
     pub half: Phrases,
+    /// Five, ten, fifteen and so on, up to twenty-five minutes in words.
+    pub fives: Vec<Phrases>,
+    /// Stand behind the minutes that are left to an hour, or that are past it.
+    pub to: Phrases,
+    pub past: Phrases,
+    /// Have a number of their own, so the one behind them is no time: "Kanal 7'de".
+    pub places: Phrases,
+    /// In front of a day: the one of the next week.
+    pub next_week: Phrases,
     /// Between the hour and the minutes, or after the hour, such as `h` in `15h30`.
     pub clock: Phrases,
     /// Written together with a day or a time in front of them, such as the `に` of `明日に`.
@@ -117,6 +126,11 @@ impl Words {
             "endings" => &mut self.endings,
             "numbers" => return self.numbers = value.split('|').map(list).collect(),
             "half" => &mut self.half,
+            "fives" => return self.fives = value.split('|').map(list).collect(),
+            "to" => &mut self.to,
+            "past" => &mut self.past,
+            "places" => &mut self.places,
+            "next_week" => &mut self.next_week,
             "clock" => &mut self.clock,
             "particles" => &mut self.particles,
             "spaces" => return self.no_spaces = value == "no",
