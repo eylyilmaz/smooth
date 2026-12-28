@@ -165,7 +165,13 @@ pub fn find(text: &str) -> Option<String> {
     let part = |r: &[char]| r.iter().collect::<String>();
     let year = |at: usize, t: &str| like_a_year(t) && !said_to_be(&part(&bytes[..at]), &part(&bytes[at + 4..]));
     cands.extend(toks.iter().filter(|t| !t.2 && plausible(&t.1) && !year(t.0, &t.1)).map(|t| (t.0, t.1.clone())));
-    cands.into_iter().min_by_key(|(at, c)| (c.len() != 6, (*at as i64 - hint_at as i64).abs())).map(|c| c.1)
+    // "No 771204, code 482913": the one right behind the word, although the other may be as near.
+    let named = |at: usize| {
+        let before: String = bytes[..at].iter().copied().flat_map(small).collect();
+        let word = before.trim_end_matches([' ', ':', '：']).rsplit(char::is_whitespace).next().unwrap_or("");
+        HINTS.iter().any(|h| word.contains(h))
+    };
+    cands.into_iter().min_by_key(|(at, c)| (c.len() != 6, !named(*at), (*at as i64 - hint_at as i64).abs())).map(|c| c.1)
 }
 
 #[cfg(test)]
@@ -201,6 +207,8 @@ mod tests {
             "Parolanız 482913",
             "Tek seferlik parola: 482913",
             "İŞLEM NO 771204, ŞİFRENİZ 482913",
+            "İşlem no 771204, şifreniz: 482913",
+            "482913 şifreniz, işlem no 771204",
         ] {
             assert_eq!(find(t).as_deref(), Some("482913"), "{t}");
         }
@@ -217,6 +225,7 @@ mod tests {
             "🔐🔐🔐🔐🔐 code 482913, ticket 771204",
             "İİİİİİİİİİİİ code 482913, ticket 771204",
             "Ticket 771204: your code is 482913",
+            "No 771204, code 482913",
         ] {
             assert_eq!(find(t).as_deref(), Some("482913"), "{t}");
         }
